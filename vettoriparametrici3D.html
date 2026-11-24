@@ -1,0 +1,601 @@
+<!DOCTYPE html>
+<html lang="it">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Simulatore Retta Parametrica 3D</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet">
+    <style>
+        body {
+            font-family: 'Inter', sans-serif;
+            margin: 0;
+            overflow-x: hidden;
+            background-color: #0f172a;
+            color: #f8fafc;
+        }
+        #canvas-container {
+            width: 100%;
+            height: 100%;
+            min-height: 400px;
+            position: relative;
+            cursor: grab;
+        }
+        #canvas-container:active {
+            cursor: grabbing;
+        }
+        canvas {
+            display: block;
+            width: 100%;
+            height: 100%;
+            border-radius: 0.75rem;
+        }
+        /* Custom range slider styling */
+        input[type=range] {
+            -webkit-appearance: none;
+            background: transparent;
+        }
+        input[type=range]::-webkit-slider-thumb {
+            -webkit-appearance: none;
+            height: 18px;
+            width: 18px;
+            border-radius: 50%;
+            background: #38bdf8;
+            cursor: pointer;
+            margin-top: -6px;
+            box-shadow: 0 0 8px rgba(56, 189, 248, 0.6);
+        }
+        input[type=range]::-webkit-slider-runnable-track {
+            width: 100%;
+            height: 6px;
+            cursor: pointer;
+            background: #334155;
+            border-radius: 3px;
+        }
+    </style>
+</head>
+<body class="min-h-screen flex flex-col lg:flex-row bg-slate-900 text-slate-100">
+
+    <!-- Pannello di Controllo (Sinistra su Desktop, Sotto su Mobile) -->
+    <div class="w-full lg:w-96 xl:w-[420px] bg-slate-800/90 border-b lg:border-b-0 lg:border-r border-slate-700 p-4 sm:p-5 flex flex-col gap-4 overflow-y-auto lg:h-screen z-10 shadow-xl">
+        
+        <div>
+            <h1 class="text-xl font-bold text-sky-400 flex items-center gap-2">
+                <svg class="w-6 h-6" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M14 10l-2 1m0 0l-2-1m2 1v2.5M20 7l-2 1m2-1l-2-1m2 1v2.5M14 4l-2-1-2 1M4 7l2-1M4 7l2 1M4 7v2.5M12 21l-2-1m2 1l2-1m-2 1v-2.5M6 18l-2-1v-2.5M18 18l2-1v-2.5"></path></svg>
+                Retta nello Spazio 3D
+            </h1>
+            <p class="text-xs text-slate-400 mt-1">Esplora perché serve un unico parametro $k$ per restare sulla retta.</p>
+        </div>
+
+        <!-- Banner Stato Allineamento -->
+        <div id="status-banner" class="p-3 rounded-xl border transition-all duration-300 bg-emerald-950/60 border-emerald-500/50 text-emerald-200">
+            <div class="flex items-center gap-2 font-semibold text-sm">
+                <span id="status-icon" class="text-lg">✅</span>
+                <span id="status-title">Parametri uguali: Sei sulla retta!</span>
+            </div>
+            <p id="status-desc" class="text-xs mt-1 opacity-90">
+                Poiché k₁ = k₂ = k₃, lo spostamento è proporzionale a v⃗ e il punto Q giace esattamente sulla retta.
+            </p>
+        </div>
+
+        <!-- Sezione 1: Punto P(x0, y0, z0) -->
+        <div class="bg-slate-900/60 p-3.5 rounded-xl border border-slate-700/70">
+            <div class="flex justify-between items-center mb-2">
+                <span class="text-xs font-semibold uppercase tracking-wider text-amber-400">1. Punto di partenza P(x₀, y₀, z₀)</span>
+            </div>
+            <div class="grid grid-cols-3 gap-2">
+                <div>
+                    <label class="block text-xs text-slate-400 mb-1">x₀</label>
+                    <input type="number" id="px" value="1" step="0.5" min="-5" max="5" class="w-full bg-slate-800 border border-slate-600 rounded-lg px-2.5 py-1.5 text-sm text-center focus:outline-none focus:border-amber-400">
+                </div>
+                <div>
+                    <label class="block text-xs text-slate-400 mb-1">y₀</label>
+                    <input type="number" id="py" value="1" step="0.5" min="-5" max="5" class="w-full bg-slate-800 border border-slate-600 rounded-lg px-2.5 py-1.5 text-sm text-center focus:outline-none focus:border-amber-400">
+                </div>
+                <div>
+                    <label class="block text-xs text-slate-400 mb-1">z₀</label>
+                    <input type="number" id="pz" value="1" step="0.5" min="-5" max="5" class="w-full bg-slate-800 border border-slate-600 rounded-lg px-2.5 py-1.5 text-sm text-center focus:outline-none focus:border-amber-400">
+                </div>
+            </div>
+        </div>
+
+        <!-- Sezione 2: Vettore Direttore v(l, m, n) -->
+        <div class="bg-slate-900/60 p-3.5 rounded-xl border border-slate-700/70">
+            <div class="flex justify-between items-center mb-2">
+                <span class="text-xs font-semibold uppercase tracking-wider text-sky-400">2. Vettore Direttore v⃗(l, m, n)</span>
+            </div>
+            <div class="grid grid-cols-3 gap-2">
+                <div>
+                    <label class="block text-xs text-slate-400 mb-1">l (asse X)</label>
+                    <input type="number" id="vl" value="2" step="0.5" min="-5" max="5" class="w-full bg-slate-800 border border-slate-600 rounded-lg px-2.5 py-1.5 text-sm text-center focus:outline-none focus:border-sky-400">
+                </div>
+                <div>
+                    <label class="block text-xs text-slate-400 mb-1">m (asse Y)</label>
+                    <input type="number" id="vm" value="1" step="0.5" min="-5" max="5" class="w-full bg-slate-800 border border-slate-600 rounded-lg px-2.5 py-1.5 text-sm text-center focus:outline-none focus:border-sky-400">
+                </div>
+                <div>
+                    <label class="block text-xs text-slate-400 mb-1">n (asse Z)</label>
+                    <input type="number" id="vn" value="1.5" step="0.5" min="-5" max="5" class="w-full bg-slate-800 border border-slate-600 rounded-lg px-2.5 py-1.5 text-sm text-center focus:outline-none focus:border-sky-400">
+                </div>
+            </div>
+        </div>
+
+        <!-- Sezione 3: Parametri k1, k2, k3 -->
+        <div class="bg-slate-900/60 p-3.5 rounded-xl border border-slate-700/70 flex flex-col gap-3">
+            <div class="flex justify-between items-center">
+                <span class="text-xs font-semibold uppercase tracking-wider text-purple-400">3. Parametri (k₁, k₂, k₃)</span>
+                <button id="btn-sync-k" class="text-xs bg-emerald-600 hover:bg-emerald-500 active:scale-95 text-white font-medium px-2.5 py-1 rounded-lg transition shadow">
+                    Uguaglia tutti a k₁
+                </button>
+            </div>
+
+            <!-- Slider k1 -->
+            <div>
+                <div class="flex justify-between text-xs mb-1">
+                    <span class="text-red-400 font-medium">k₁ (moltiplica l lungo X)</span>
+                    <span id="val-k1" class="font-mono font-bold bg-slate-800 px-1.5 rounded">1.5</span>
+                </div>
+                <input type="range" id="k1" min="-3" max="3" step="0.1" value="1.5" class="w-full">
+            </div>
+
+            <!-- Slider k2 -->
+            <div>
+                <div class="flex justify-between text-xs mb-1">
+                    <span class="text-green-400 font-medium">k₂ (moltiplica m lungo Y)</span>
+                    <span id="val-k2" class="font-mono font-bold bg-slate-800 px-1.5 rounded">1.5</span>
+                </div>
+                <input type="range" id="k2" min="-3" max="3" step="0.1" value="1.5" class="w-full">
+            </div>
+
+            <!-- Slider k3 -->
+            <div>
+                <div class="flex justify-between text-xs mb-1">
+                    <span class="text-blue-400 font-medium">k₃ (moltiplica n lungo Z)</span>
+                    <span id="val-k3" class="font-mono font-bold bg-slate-800 px-1.5 rounded">1.5</span>
+                </div>
+                <input type="range" id="k3" min="-3" max="3" step="0.1" value="1.5" class="w-full">
+            </div>
+        </div>
+
+        <!-- Sezione 4: Calcoli in tempo reale -->
+        <div class="bg-slate-900/80 p-3.5 rounded-xl border border-slate-700 text-xs font-mono space-y-1.5">
+            <div class="text-slate-400 font-sans font-semibold uppercase tracking-wider mb-1">Equazioni & Risultato Q(x,y,z)</div>
+            <div id="eq-x" class="text-slate-200">x = 1 + (1.5)·(2) = <span class="text-amber-300 font-bold">4.00</span></div>
+            <div id="eq-y" class="text-slate-200">y = 1 + (1.5)·(1) = <span class="text-amber-300 font-bold">2.50</span></div>
+            <div id="eq-z" class="text-slate-200">z = 1 + (1.5)·(1.5) = <span class="text-amber-300 font-bold">3.25</span></div>
+        </div>
+
+    </div>
+
+    <!-- Area Grafica 3D (Destra su Desktop, Sopra su Mobile) -->
+    <div class="flex-1 p-3 sm:p-5 flex flex-col min-h-[450px] lg:h-screen relative">
+        <div id="canvas-container" class="flex-1 rounded-xl overflow-hidden border border-slate-700 shadow-2xl bg-slate-950">
+            <!-- Overlay Legenda -->
+            <div class="absolute top-3 left-3 bg-slate-900/85 backdrop-blur-sm border border-slate-700/80 p-3 rounded-xl text-xs space-y-1.5 pointer-events-none select-none shadow-lg">
+                <div class="font-semibold text-slate-200 mb-1">Legenda Spazio 3D</div>
+                <div class="flex items-center gap-2">
+                    <span class="w-3 h-3 rounded-full bg-amber-400 inline-block"></span>
+                    <span>Punto fisso <b>P(x₀, y₀, z₀)</b></span>
+                </div>
+                <div class="flex items-center gap-2">
+                    <span class="w-3 h-1 bg-sky-400 inline-block"></span>
+                    <span>Vettore direttore <b>v⃗(l, m, n)</b></span>
+                </div>
+                <div class="flex items-center gap-2">
+                    <span class="w-3 h-0.5 bg-emerald-500/70 inline-block"></span>
+                    <span>Retta reale (luogo dei punti con k unico)</span>
+                </div>
+                <div class="flex items-center gap-2">
+                    <span id="legend-q-dot" class="w-3 h-3 rounded-full bg-emerald-400 inline-block"></span>
+                    <span>Punto risultante <b>Q(x, y, z)</b></span>
+                </div>
+                <div class="text-[11px] text-slate-400 pt-1 border-t border-slate-700/80">
+                    🖱️ Trascina per ruotare • Rotella per zoomare
+                </div>
+            </div>
+
+            <!-- Pulsante Reset Camera -->
+            <button id="btn-reset-cam" class="absolute bottom-3 right-3 bg-slate-800/90 hover:bg-slate-700 text-slate-200 border border-slate-600 text-xs px-3 py-2 rounded-lg shadow-lg transition">
+                Centra Vista
+            </button>
+        </div>
+    </div>
+
+    <script>
+        // Variabili globali Three.js
+        let scene, camera, renderer;
+        let pointPMesh, pointQMesh;
+        let dirArrow, resArrow, trueLine;
+        let stepLinesGroup;
+
+        // Controlli camera orbitali custom (mouse + touch)
+        let isDragging = false;
+        let previousMousePosition = { x: 0, y: 0 };
+        let spherical = { radius: 16, theta: Math.PI / 4, phi: Math.PI / 3 };
+
+        // Riferimenti DOM
+        const inputs = {
+            px: document.getElementById('px'),
+            py: document.getElementById('py'),
+            pz: document.getElementById('pz'),
+            vl: document.getElementById('vl'),
+            vm: document.getElementById('vm'),
+            vn: document.getElementById('vn'),
+            k1: document.getElementById('k1'),
+            k2: document.getElementById('k2'),
+            k3: document.getElementById('k3')
+        };
+
+        // Inizializzazione Scena 3D
+        function initThree() {
+            const container = document.getElementById('canvas-container');
+            
+            scene = new THREE.Scene();
+            scene.background = new THREE.Color(0x090d16);
+
+            // Camera prospettica
+            camera = new THREE.PerspectiveCamera(45, container.clientWidth / container.clientHeight, 0.1, 1000);
+            updateCameraPosition();
+
+            // Renderer
+            renderer = new THREE.WebGLRenderer({ antialias: true });
+            renderer.setSize(container.clientWidth, container.clientHeight);
+            renderer.setPixelRatio(Math.min(window.devicePixelRatio, 2));
+            container.appendChild(renderer.domElement);
+
+            // Luci
+            const ambientLight = new THREE.AmbientLight(0xffffff, 0.7);
+            scene.add(ambientLight);
+            const dirLight = new THREE.DirectionalLight(0xffffff, 0.8);
+            dirLight.position.set(10, 20, 15);
+            scene.add(dirLight);
+
+            // Griglia e Assi Cartesiani
+            // Nota: In matematica spesso Z è l'asse verticale, in Three.js Y è verticale.
+            // Mappiamo (X_mat, Y_mat, Z_mat) -> (X_three, Z_three, Y_three) oppure manteniamo assi standard con etichette chiare.
+            // Usiamo la convenzione matematica standard dove X=Rosso, Y=Verde, Z=Blu (verticale) ruotando il gruppo mondo!
+            const worldGroup = new THREE.Group();
+            // Ruotiamo in modo che Z punti in alto, X a destra/avanti, Y a destra/indietro (sistema destrorso classico)
+            worldGroup.rotation.x = -Math.PI / 2;
+            scene.add(worldGroup);
+            window.mathWorld = worldGroup;
+
+            // Griglia sul piano XY (z = 0)
+            const gridHelper = new THREE.GridHelper(20, 20, 0x334155, 0x1e293b);
+            gridHelper.rotation.x = Math.PI / 2; // Allinea al piano XY matematico
+            worldGroup.add(gridHelper);
+
+            // Assi X (Rosso), Y (Verde), Z (Blu)
+            createAxis(worldGroup, new THREE.Vector3(1, 0, 0), 10, 0xef4444); // X
+            createAxis(worldGroup, new THREE.Vector3(0, 1, 0), 10, 0x22c55e); // Y
+            createAxis(worldGroup, new THREE.Vector3(0, 0, 1), 10, 0x3b82f6); // Z
+
+            // Etichette Assi (Sprite)
+            worldGroup.add(createTextSprite("X", "#ef4444", new THREE.Vector3(10.6, 0, 0)));
+            worldGroup.add(createTextSprite("Y", "#22c55e", new THREE.Vector3(0, 10.6, 0)));
+            worldGroup.add(createTextSprite("Z", "#3b82f6", new THREE.Vector3(0, 0, 10.6)));
+
+            // Oggetti dinamici della simulazione
+            // 1. Punto P (Sfera Ambra)
+            const sphereGeo = new THREE.SphereGeometry(0.28, 24, 24);
+            const matP = new THREE.MeshStandardMaterial({ color: 0xfbbf24, roughness: 0.3 });
+            pointPMesh = new THREE.Mesh(sphereGeo, matP);
+            worldGroup.add(pointPMesh);
+
+            // 2. Punto Q risultante (Sfera)
+            const matQ = new THREE.MeshStandardMaterial({ color: 0x10b981, roughness: 0.3 });
+            pointQMesh = new THREE.Mesh(sphereGeo, matQ);
+            worldGroup.add(pointQMesh);
+
+            // 3. Freccia vettore direttore v (Azzurro)
+            dirArrow = new THREE.ArrowHelper(new THREE.Vector3(1, 0, 0), new THREE.Vector3(0, 0, 0), 1, 0x38bdf8, 0.4, 0.25);
+            worldGroup.add(dirArrow);
+
+            // 4. Freccia vettore spostamento risultante PQ (Verde se allineato, Magenta/Rosso se fuori retta)
+            resArrow = new THREE.ArrowHelper(new THREE.Vector3(1, 0, 0), new THREE.Vector3(0, 0, 0), 1, 0x10b981, 0.45, 0.28);
+            worldGroup.add(resArrow);
+
+            // 5. Retta infinita teorica (linea sottile verde smeraldo)
+            const lineGeo = new THREE.BufferGeometry().setFromPoints([new THREE.Vector3(0,0,0), new THREE.Vector3(1,1,1)]);
+            const lineMat = new THREE.LineBasicMaterial({ color: 0x10b981, transparent: true, opacity: 0.55 });
+            trueLine = new THREE.Line(lineGeo, lineMat);
+            worldGroup.add(trueLine);
+
+            // 6. Gruppo per i segmenti tratteggiati degli spostamenti parziali (k1*l, k2*m, k3*n)
+            stepLinesGroup = new THREE.Group();
+            worldGroup.add(stepLinesGroup);
+
+            // Event Listeners per interazione e resize
+            setupControls(container);
+            window.addEventListener('resize', onWindowResize);
+
+            // Primo aggiornamento
+            updateSimulation();
+        }
+
+        // Crea un asse cartesiano positivo e negativo
+        function createAxis(parent, dir, length, colorHex) {
+            const matPos = new THREE.LineBasicMaterial({ color: colorHex });
+            const geoPos = new THREE.BufferGeometry().setFromPoints([
+                new THREE.Vector3(0, 0, 0),
+                dir.clone().multiplyScalar(length)
+            ]);
+            parent.add(new THREE.Line(geoPos, matPos));
+
+            const matNeg = new THREE.LineBasicMaterial({ color: colorHex, transparent: true, opacity: 0.25 });
+            const geoNeg = new THREE.BufferGeometry().setFromPoints([
+                new THREE.Vector3(0, 0, 0),
+                dir.clone().multiplyScalar(-length)
+            ]);
+            parent.add(new THREE.Line(geoNeg, matNeg));
+        }
+
+        // Crea etichette testuali 3D
+        function createTextSprite(text, color, position) {
+            const canvas = document.createElement('canvas');
+            canvas.width = 64;
+            canvas.height = 64;
+            const ctx = canvas.getContext('2d');
+            ctx.font = 'bold 40px Inter, sans-serif';
+            ctx.fillStyle = color;
+            ctx.textAlign = 'center';
+            ctx.textBaseline = 'middle';
+            ctx.fillText(text, 32, 32);
+
+            const texture = new THREE.CanvasTexture(canvas);
+            const spriteMat = new THREE.SpriteMaterial({ map: texture });
+            const sprite = new THREE.Sprite(spriteMat);
+            sprite.position.copy(position);
+            sprite.scale.set(1.2, 1.2, 1);
+            return sprite;
+        }
+
+        // Aggiorna la posizione della camera in coordinate sferiche
+        function updateCameraPosition() {
+            camera.position.x = spherical.radius * Math.sin(spherical.phi) * Math.cos(spherical.theta);
+            camera.position.y = spherical.radius * Math.cos(spherical.phi);
+            camera.position.z = spherical.radius * Math.sin(spherical.phi) * Math.sin(spherical.theta);
+            camera.lookAt(0, 0, 0);
+        }
+
+        // Setup eventi Mouse e Touch per ruotare e zoomare
+        function setupControls(domElement) {
+            // Mouse
+            domElement.addEventListener('mousedown', (e) => {
+                isDragging = true;
+                previousMousePosition = { x: e.clientX, y: e.clientY };
+            });
+
+            window.addEventListener('mouseup', () => {
+                isDragging = false;
+            });
+
+            window.addEventListener('mousemove', (e) => {
+                if (!isDragging) return;
+                const deltaX = e.clientX - previousMousePosition.x;
+                const deltaY = e.clientY - previousMousePosition.y;
+
+                spherical.theta += deltaX * 0.01;
+                spherical.phi = Math.max(0.1, Math.min(Math.PI - 0.1, spherical.phi - deltaY * 0.01));
+
+                updateCameraPosition();
+                previousMousePosition = { x: e.clientX, y: e.clientY };
+            });
+
+            domElement.addEventListener('wheel', (e) => {
+                e.preventDefault();
+                spherical.radius = Math.max(5, Math.min(40, spherical.radius + e.deltaY * 0.01));
+                updateCameraPosition();
+            }, { passive: false });
+
+            // Touch
+            domElement.addEventListener('touchstart', (e) => {
+                if (e.touches.length === 1) {
+                    isDragging = true;
+                    previousMousePosition = { x: e.touches[0].clientX, y: e.touches[0].clientY };
+                }
+            }, { passive: true });
+
+            window.addEventListener('touchend', () => {
+                isDragging = false;
+            });
+
+            window.addEventListener('touchmove', (e) => {
+                if (!isDragging || e.touches.length !== 1) return;
+                const deltaX = e.touches[0].clientX - previousMousePosition.x;
+                const deltaY = e.touches[0].clientY - previousMousePosition.y;
+
+                spherical.theta += deltaX * 0.012;
+                spherical.phi = Math.max(0.1, Math.min(Math.PI - 0.1, spherical.phi - deltaY * 0.012));
+
+                updateCameraPosition();
+                previousMousePosition = { x: e.touches[0].clientX, y: e.touches[0].clientY };
+            }, { passive: true });
+        }
+
+        // Aggiorna tutta la logica matematica e la scena 3D
+        function updateSimulation() {
+            // Leggi valori
+            const x0 = parseFloat(inputs.px.value) || 0;
+            const y0 = parseFloat(inputs.py.value) || 0;
+            const z0 = parseFloat(inputs.pz.value) || 0;
+
+            const l = parseFloat(inputs.vl.value) || 0;
+            const m = parseFloat(inputs.vm.value) || 0;
+            const n = parseFloat(inputs.vn.value) || 0;
+
+            const k1 = parseFloat(inputs.k1.value);
+            const k2 = parseFloat(inputs.k2.value);
+            const k3 = parseFloat(inputs.k3.value);
+
+            // Aggiorna testi slider
+            document.getElementById('val-k1').textContent = k1.toFixed(1);
+            document.getElementById('val-k2').textContent = k2.toFixed(1);
+            document.getElementById('val-k3').textContent = k3.toFixed(1);
+
+            // Calcola spostamenti e punto finale Q
+            const dx = k1 * l;
+            const dy = k2 * m;
+            const dz = k3 * n;
+
+            const qx = x0 + dx;
+            const qy = y0 + dy;
+            const qz = z0 + dz;
+
+            // Aggiorna pannello equazioni
+            document.getElementById('eq-x').innerHTML = `x = ${x0} + (${k1.toFixed(1)})·(${l}) = <span class="text-amber-300 font-bold">${qx.toFixed(2)}</span>`;
+            document.getElementById('eq-y').innerHTML = `y = ${y0} + (${k2.toFixed(1)})·(${m}) = <span class="text-amber-300 font-bold">${qy.toFixed(2)}</span>`;
+            document.getElementById('eq-z').innerHTML = `z = ${z0} + (${k3.toFixed(1)})·(${n}) = <span class="text-amber-300 font-bold">${qz.toFixed(2)}</span>`;
+
+            // Verifica se k1 == k2 == k3 (con piccola tolleranza float)
+            const isAligned = (Math.abs(k1 - k2) < 0.001) && (Math.abs(k2 - k3) < 0.001);
+            const isZeroVector = (l === 0 && m === 0 && n === 0);
+
+            updateStatusUI(isAligned, isZeroVector);
+
+            // Aggiorna posizioni 3D
+            const posP = new THREE.Vector3(x0, y0, z0);
+            const posQ = new THREE.Vector3(qx, qy, qz);
+            const vecV = new THREE.Vector3(l, m, n);
+            const vecDisp = new THREE.Vector3(dx, dy, dz);
+
+            pointPMesh.position.copy(posP);
+            pointQMesh.position.copy(posQ);
+
+            // Colore punto Q e vettore risultante
+            const activeColor = isAligned ? 0x10b981 : 0xf43f5e; // Smeraldo vs Rosa/Rosso
+            pointQMesh.material.color.setHex(activeColor);
+            document.getElementById('legend-q-dot').style.backgroundColor = isAligned ? '#34d399' : '#f43f5e';
+
+            // Aggiorna freccia direttore v⃗ (parte da P)
+            const lenV = vecV.length();
+            if (lenV > 0.001) {
+                dirArrow.visible = true;
+                dirArrow.position.copy(posP);
+                dirArrow.setDirection(vecV.clone().normalize());
+                dirArrow.setLength(lenV, Math.min(0.4, lenV * 0.3), Math.min(0.25, lenV * 0.2));
+            } else {
+                dirArrow.visible = false;
+            }
+
+            // Aggiorna freccia spostamento risultante PQ (parte da P, arriva a Q)
+            const lenDisp = vecDisp.length();
+            if (lenDisp > 0.001) {
+                resArrow.visible = true;
+                resArrow.position.copy(posP);
+                resArrow.setDirection(vecDisp.clone().normalize());
+                resArrow.setLength(lenDisp, Math.min(0.45, lenDisp * 0.25), Math.min(0.28, lenDisp * 0.18));
+                resArrow.setColor(new THREE.Color(activeColor));
+            } else {
+                resArrow.visible = false;
+            }
+
+            // Aggiorna la retta reale (passante per P con direzione v)
+            if (lenV > 0.001) {
+                trueLine.visible = true;
+                const dirNorm = vecV.clone().normalize();
+                const startLine = posP.clone().addScaledVector(dirNorm, -25);
+                const endLine = posP.clone().addScaledVector(dirNorm, 25);
+                trueLine.geometry.setFromPoints([startLine, endLine]);
+            } else {
+                trueLine.visible = false;
+            }
+
+            // Disegna i 3 passi ortogonali (k1*l lungo X, k2*m lungo Y, k3*n lungo Z) per mostrare visivamente la composizione
+            while (stepLinesGroup.children.length > 0) {
+                stepLinesGroup.remove(stepLinesGroup.children[0]);
+            }
+
+            const pStep1 = new THREE.Vector3(x0 + dx, y0, z0);
+            const pStep2 = new THREE.Vector3(x0 + dx, y0 + dy, z0);
+            const pStep3 = new THREE.Vector3(x0 + dx, y0 + dy, z0 + dz);
+
+            addDashedSegment(posP, pStep1, 0xef4444);   // Passo X (Rosso)
+            addDashedSegment(pStep1, pStep2, 0x22c55e); // Passo Y (Verde)
+            addDashedSegment(pStep2, pStep3, 0x3b82f6); // Passo Z (Blu)
+        }
+
+        // Helper per disegnare segmenti tratteggiati
+        function addDashedSegment(p1, p2, colorHex) {
+            if (p1.distanceTo(p2) < 0.01) return;
+            const geo = new THREE.BufferGeometry().setFromPoints([p1, p2]);
+            const mat = new THREE.LineDashedMaterial({
+                color: colorHex,
+                dashSize: 0.25,
+                gapSize: 0.15,
+                transparent: true,
+                opacity: 0.85
+            });
+            const line = new THREE.Line(geo, mat);
+            line.computeLineDistances();
+            stepLinesGroup.add(line);
+        }
+
+        // Aggiorna il banner informativo in alto
+        function updateStatusUI(isAligned, isZeroVector) {
+            const banner = document.getElementById('status-banner');
+            const icon = document.getElementById('status-icon');
+            const title = document.getElementById('status-title');
+            const desc = document.getElementById('status-desc');
+
+            if (isZeroVector) {
+                banner.className = "p-3 rounded-xl border transition-all duration-300 bg-amber-950/60 border-amber-500/50 text-amber-200";
+                icon.textContent = "⚠️";
+                title.textContent = "Vettore direttore nullo (0,0,0)";
+                desc.textContent = "Se l, m, n sono tutti zero, non hai una direzione: ottieni solo il punto fisso P.";
+            } else if (isAligned) {
+                banner.className = "p-3 rounded-xl border transition-all duration-300 bg-emerald-950/60 border-emerald-500/50 text-emerald-200";
+                icon.textContent = "✅";
+                title.textContent = "k₁ = k₂ = k₃ : Sei sulla retta!";
+                desc.textContent = "Lo spostamento è un multiplo esatto di v⃗. Il punto Q giace sulla retta verde.";
+            } else {
+                banner.className = "p-3 rounded-xl border transition-all duration-300 bg-rose-950/60 border-rose-500/50 text-rose-200";
+                icon.textContent = "❌";
+                title.textContent = "Parametri diversi: Fuori dalla retta!";
+                desc.textContent = "Stai scalando X, Y e Z in modo sproporzionato: il vettore risultante (rosso) ha cambiato direzione.";
+            }
+        }
+
+        // Resize canvas responsivo
+        function onWindowResize() {
+            const container = document.getElementById('canvas-container');
+            if (!container || !renderer || !camera) return;
+            camera.aspect = container.clientWidth / container.clientHeight;
+            camera.updateProjectionMatrix();
+            renderer.setSize(container.clientWidth, container.clientHeight);
+        }
+
+        // Loop di rendering
+        function animate() {
+            requestAnimationFrame(animate);
+            renderer.render(scene, camera);
+        }
+
+        // Collega gli eventi ai controlli HTML
+        Object.values(inputs).forEach(input => {
+            input.addEventListener('input', updateSimulation);
+        });
+
+        // Pulsante per sincronizzare k2 e k3 al valore di k1
+        document.getElementById('btn-sync-k').addEventListener('click', () => {
+            const val = inputs.k1.value;
+            inputs.k2.value = val;
+            inputs.k3.value = val;
+            updateSimulation();
+        });
+
+        // Pulsante per resettare la telecamera
+        document.getElementById('btn-reset-cam').addEventListener('click', () => {
+            spherical = { radius: 16, theta: Math.PI / 4, phi: Math.PI / 3 };
+            updateCameraPosition();
+        });
+
+        // Avvio al caricamento
+        window.onload = function() {
+            initThree();
+            animate();
+        };
+    </script>
+</body>
+</html>
