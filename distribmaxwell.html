@@ -1,0 +1,458 @@
+<!DOCTYPE html>
+<html lang="it">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Distribuzione di Maxwell-Boltzmann</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700&display=swap" rel="stylesheet">
+    <style>
+        body {
+            font-family: 'Inter', sans-serif;
+            background-color: #f8fafc;
+            color: #0f172a;
+        }
+        /* Custom Range Slider Styling */
+        input[type=range] {
+            -webkit-appearance: none;
+            width: 100%;
+            background: transparent;
+        }
+        input[type=range]::-webkit-slider-thumb {
+            -webkit-appearance: none;
+            height: 20px;
+            width: 20px;
+            border-radius: 50%;
+            background: #2563eb;
+            cursor: pointer;
+            margin-top: -8px;
+            box-shadow: 0 2px 4px rgba(0,0,0,0.2);
+            transition: transform 0.1s;
+        }
+        input[type=range]::-webkit-slider-thumb:hover {
+            transform: scale(1.15);
+        }
+        input[type=range]::-webkit-slider-runnable-track {
+            width: 100%;
+            height: 6px;
+            cursor: pointer;
+            background: #cbd5e1;
+            border-radius: 3px;
+        }
+        input[type=range]:focus {
+            outline: none;
+        }
+        canvas {
+            display: block;
+            width: 100%;
+            height: 100%;
+        }
+        .math-formula {
+            font-family: 'Times New Roman', Times, serif;
+            font-style: italic;
+        }
+    </style>
+</head>
+<body class="min-h-screen flex flex-col">
+
+    <!-- Header -->
+    <header class="bg-white border-b border-slate-200 px-6 py-4 shadow-sm">
+        <div class="max-w-7xl mx-auto flex flex-col sm:flex-row sm:items-center sm:justify-between gap-2">
+            <div>
+                <h1 class="text-xl sm:text-2xl font-bold text-slate-900">Distribuzione di Maxwell-Boltzmann</h1>
+                <p class="text-sm text-slate-500">Simulazione interattiva delle velocità molecolari in un gas ideale</p>
+            </div>
+            <div class="bg-blue-50 border border-blue-100 px-4 py-2 rounded-lg text-sm text-blue-900 math-formula shadow-sm">
+                f(v) = 4&pi; (m / 2&pi;k<sub>B</sub>T)<sup>3/2</sup> &middot; v<sup>2</sup> &middot; exp(-mv<sup>2</sup> / 2k<sub>B</sub>T)
+            </div>
+        </div>
+    </header>
+
+    <!-- Main Content -->
+    <main class="flex-1 max-w-7xl w-full mx-auto p-4 sm:p-6 grid grid-cols-1 lg:grid-cols-12 gap-6">
+        
+        <!-- Controls Sidebar -->
+        <div class="lg:col-span-4 flex flex-col gap-5">
+            
+            <!-- Parameter Card -->
+            <div class="bg-white p-5 rounded-2xl shadow-sm border border-slate-200 flex flex-col gap-6">
+                <h2 class="text-base font-semibold text-slate-800 border-b border-slate-100 pb-2">Parametri del Gas</h2>
+
+                <!-- Temperature Slider -->
+                <div>
+                    <div class="flex justify-between items-center mb-2">
+                        <label for="tempSlider" class="text-sm font-medium text-slate-700">Temperatura (<span class="math-formula">T</span>)</label>
+                        <span class="text-sm font-bold text-blue-600 bg-blue-50 px-2.5 py-0.5 rounded-md"><span id="tempValue">300</span> K (<span id="tempCelsius">27</span> °C)</span>
+                    </div>
+                    <input type="range" id="tempSlider" min="50" max="1500" step="5" value="300">
+                    <div class="flex justify-between text-xs text-slate-400 mt-1">
+                        <span>50 K</span>
+                        <span>300 K</span>
+                        <span>1500 K</span>
+                    </div>
+                </div>
+
+                <!-- Toggle Options -->
+                <div class="pt-2 border-t border-slate-100 flex flex-col gap-3">
+                    <label class="inline-flex items-center cursor-pointer">
+                        <input type="checkbox" id="toggleMarkers" class="sr-only peer" checked>
+                        <div class="relative w-11 h-6 bg-slate-200 peer-focus:outline-none rounded-full peer peer-checked:after:translate-x-full rtl:peer-checked:after:-translate-x-full peer-checked:after:border-white after:content-[''] after:absolute after:top-[2px] after:start-[2px] after:bg-white after:border-slate-300 after:border after:rounded-full after:h-5 after:w-5 after:transition-all peer-checked:bg-blue-600"></div>
+                        <span class="ms-3 text-sm font-medium text-slate-700">Mostra velocità caratteristiche</span>
+                    </label>
+                    <label class="inline-flex items-center cursor-pointer">
+                        <input type="checkbox" id="toggleRef" class="sr-only peer">
+                        <div class="relative w-11 h-6 bg-slate-200 peer-focus:outline-none rounded-full peer peer-checked:after:translate-x-full rtl:peer-checked:after:-translate-x-full peer-checked:after:border-white after:content-[''] after:absolute after:top-[2px] after:start-[2px] after:bg-white after:border-slate-300 after:border after:rounded-full after:h-5 after:w-5 after:transition-all peer-checked:bg-blue-600"></div>
+                        <span class="ms-3 text-sm font-medium text-slate-700">Mostra curva di riferimento (N₂, 300 K)</span>
+                    </label>
+                </div>
+            </div>
+
+            <!-- Characteristic Speeds Card -->
+            <div class="bg-white p-5 rounded-2xl shadow-sm border border-slate-200">
+                <h2 class="text-base font-semibold text-slate-800 border-b border-slate-100 pb-2 mb-4">Velocità Caratteristiche</h2>
+                <div class="space-y-3">
+                    <!-- v_p -->
+                    <div class="flex items-center justify-between p-2.5 rounded-xl bg-emerald-50/70 border border-emerald-100">
+                        <div class="flex items-center gap-2.5">
+                            <span class="w-3 h-3 rounded-full bg-emerald-500"></span>
+                            <div>
+                                <div class="text-sm font-semibold text-slate-800">Più probabile (<span class="math-formula">v<sub>p</sub></span>)</div>
+                                <div class="text-xs text-slate-500">&radic;(2RT / M)</div>
+                            </div>
+                        </div>
+                        <div class="text-sm font-bold text-emerald-700"><span id="vpValue">0</span> m/s</div>
+                    </div>
+                    <!-- v_avg -->
+                    <div class="flex items-center justify-between p-2.5 rounded-xl bg-amber-50/70 border border-amber-100">
+                        <div class="flex items-center gap-2.5">
+                            <span class="w-3 h-3 rounded-full bg-amber-500"></span>
+                            <div>
+                                <div class="text-sm font-semibold text-slate-800">Media (<span class="math-formula">v<sub>avg</sub></span>)</div>
+                                <div class="text-xs text-slate-500">&radic;(8RT / &pi;M)</div>
+                            </div>
+                        </div>
+                        <div class="text-sm font-bold text-amber-700"><span id="vavgValue">0</span> m/s</div>
+                    </div>
+                    <!-- v_rms -->
+                    <div class="flex items-center justify-between p-2.5 rounded-xl bg-rose-50/70 border border-rose-100">
+                        <div class="flex items-center gap-2.5">
+                            <span class="w-3 h-3 rounded-full bg-rose-500"></span>
+                            <div>
+                                <div class="text-sm font-semibold text-slate-800">Quadratica media (<span class="math-formula">v<sub>rms</sub></span>)</div>
+                                <div class="text-xs text-slate-500">&radic;(3RT / M)</div>
+                            </div>
+                        </div>
+                        <div class="text-sm font-bold text-rose-700"><span id="vrmsValue">0</span> m/s</div>
+                    </div>
+                </div>
+            </div>
+
+        </div>
+
+        <!-- Graph Container -->
+        <div class="lg:col-span-8 flex flex-col gap-4">
+            <div class="bg-white p-4 sm:p-6 rounded-2xl shadow-sm border border-slate-200 flex-1 flex flex-col min-h-[420px]">
+                <div class="flex justify-between items-center mb-3">
+                    <h2 class="text-base font-semibold text-slate-800">Grafico della Densità di Probabilità</h2>
+                    <span class="text-xs text-slate-400">Area totale sottesa = 1</span>
+                </div>
+                <div id="canvasContainer" class="relative flex-1 w-full min-h-[340px]">
+                    <canvas id="mbCanvas"></canvas>
+                </div>
+            </div>
+            
+            <!-- Explanatory Note -->
+            <div class="bg-slate-100 p-4 rounded-xl text-sm text-slate-600 leading-relaxed border border-slate-200">
+                <strong>Nota fisica:</strong> All'aumentare della <strong>temperatura (<span class="math-formula">T</span>)</strong>, il picco della curva si abbassa e si sposta verso velocità maggiori, rendendo la distribuzione più larga. L'area totale sotto la curva rimane sempre costante e pari a 1 (normalizzazione della probabilità). Il gas di riferimento è l'azoto (N₂, <span class="math-formula">M</span> = 28.01 g/mol).
+            </div>
+        </div>
+
+    </main>
+
+    <script>
+        // Costante universale dei gas (J / (mol·K))
+        const R = 8.314462618;
+
+        // Elementi DOM
+        const tempSlider = document.getElementById('tempSlider');
+        const toggleMarkers = document.getElementById('toggleMarkers');
+        const toggleRef = document.getElementById('toggleRef');
+
+        const tempValueEl = document.getElementById('tempValue');
+        const tempCelsiusEl = document.getElementById('tempCelsius');
+
+        const vpValueEl = document.getElementById('vpValue');
+        const vavgValueEl = document.getElementById('vavgValue');
+        const vrmsValueEl = document.getElementById('vrmsValue');
+
+        const canvas = document.getElementById('mbCanvas');
+        const ctx = canvas.getContext('2d');
+        const canvasContainer = document.getElementById('canvasContainer');
+
+        // Stato corrente
+        let state = {
+            T: 300, // Kelvin
+            M_g_mol: 28.0134, // g/mol
+            showMarkers: true,
+            showRef: false
+        };
+
+        // Funzione densità di probabilità di Maxwell-Boltzmann
+        // v in m/s, T in K, M_kg in kg/mol
+        function maxwellBoltzmann(v, T, M_kg) {
+            const factor = M_kg / (2 * Math.PI * R * T);
+            const coeff = 4 * Math.PI * Math.pow(factor, 1.5);
+            const exponent = -(M_kg * v * v) / (2 * R * T);
+            return coeff * v * v * Math.exp(exponent);
+        }
+
+        // Calcolo velocità caratteristiche
+        function getCharacteristicSpeeds(T, M_kg) {
+            const vp = Math.sqrt((2 * R * T) / M_kg);
+            const vavg = Math.sqrt((8 * R * T) / (Math.PI * M_kg));
+            const vrms = Math.sqrt((3 * R * T) / M_kg);
+            return { vp, vavg, vrms };
+        }
+
+        // Ridimensionamento fluido del Canvas (supporto Retina/HiDPI)
+        function resizeCanvas() {
+            const rect = canvasContainer.getBoundingClientRect();
+            const dpr = window.devicePixelRatio || 1;
+            canvas.width = rect.width * dpr;
+            canvas.height = rect.height * dpr;
+            ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+            drawGraph(rect.width, rect.height);
+        }
+
+        // Aggiornamento interfaccia e disegno
+        function update() {
+            const M_kg = state.M_g_mol / 1000;
+            const speeds = getCharacteristicSpeeds(state.T, M_kg);
+
+            tempValueEl.textContent = Math.round(state.T);
+            tempCelsiusEl.textContent = Math.round(state.T - 273.15);
+
+            vpValueEl.textContent = Math.round(speeds.vp);
+            vavgValueEl.textContent = Math.round(speeds.vavg);
+            vrmsValueEl.textContent = Math.round(speeds.vrms);
+
+            const rect = canvasContainer.getBoundingClientRect();
+            drawGraph(rect.width, rect.height);
+        }
+
+        // Funzione principale di disegno del grafico
+        function drawGraph(width, height) {
+            ctx.clearRect(0, 0, width, height);
+
+            // Margini per gli assi e le etichette
+            const padLeft = 62;
+            const padRight = 24;
+            const padTop = 28;
+            const padBottom = 48;
+
+            const plotW = width - padLeft - padRight;
+            const plotH = height - padTop - padBottom;
+
+            if (plotW <= 0 || plotH <= 0) return;
+
+            // Limiti fissi sugli assi per rendere evidente la deformazione della curva
+            // L'asse X arriva a 3500 m/s (per coprire bene anche gas leggeri ad alte T)
+            const vMax = 3000; 
+            // L'asse Y in unità di (10^-3 s/m) -> max ~ 0.0035 s/m
+            const fMax = 0.0035;
+
+            const xToPx = (v) => padLeft + (v / vMax) * plotW;
+            const yToPx = (f) => padTop + plotH - (f / fMax) * plotH;
+
+            // 1. Griglia di sfondo
+            ctx.strokeStyle = '#e2e8f0';
+            ctx.lineWidth = 1;
+            ctx.beginPath();
+            
+            // Linee verticali (ogni 500 m/s)
+            for (let v = 0; v <= vMax; v += 500) {
+                const x = xToPx(v);
+                ctx.moveTo(x, padTop);
+                ctx.lineTo(x, padTop + plotH);
+            }
+            // Linee orizzontali (ogni 0.0005 s/m)
+            for (let f = 0; f <= fMax; f += 0.0005) {
+                const y = yToPx(f);
+                ctx.moveTo(padLeft, y);
+                ctx.lineTo(padLeft + plotW, y);
+            }
+            ctx.stroke();
+
+            // 2. Etichette degli assi
+            ctx.fillStyle = '#64748b';
+            ctx.font = '12px Inter, sans-serif';
+            ctx.textAlign = 'center';
+            ctx.textBaseline = 'top';
+            for (let v = 0; v <= vMax; v += 500) {
+                ctx.fillText(v.toString(), xToPx(v), padTop + plotH + 8);
+            }
+
+            ctx.textAlign = 'right';
+            ctx.textBaseline = 'middle';
+            for (let f = 0; f <= fMax; f += 0.0005) {
+                const label = (f * 1000).toFixed(1);
+                ctx.fillText(label, padLeft - 8, yToPx(f));
+            }
+
+            // Titoli assi
+            ctx.fillStyle = '#334155';
+            ctx.font = '600 13px Inter, sans-serif';
+            ctx.textAlign = 'center';
+            ctx.fillText('Velocità v (m/s)', padLeft + plotW / 2, height - 16);
+
+            ctx.save();
+            ctx.translate(16, padTop + plotH / 2);
+            ctx.rotate(-Math.PI / 2);
+            ctx.fillText('f(v) (×10⁻³ s/m)', 0, 0);
+            ctx.restore();
+
+            // Clipping area per evitare che curve troppo alte escano dal riquadro
+            ctx.save();
+            ctx.beginPath();
+            ctx.rect(padLeft, padTop, plotW, plotH);
+            ctx.clip();
+
+            // 3. Curva di riferimento opzionale (N2 a 300 K)
+            if (state.showRef) {
+                const refT = 300;
+                const refM = 28.0134 / 1000;
+                ctx.beginPath();
+                ctx.strokeStyle = '#94a3b8';
+                ctx.lineWidth = 2;
+                ctx.setLineDash([6, 4]);
+                for (let px = 0; px <= plotW; px += 2) {
+                    const v = (px / plotW) * vMax;
+                    const f = maxwellBoltzmann(v, refT, refM);
+                    const x = padLeft + px;
+                    const y = yToPx(f);
+                    if (px === 0) ctx.moveTo(x, y);
+                    else ctx.lineTo(x, y);
+                }
+                ctx.stroke();
+                ctx.setLineDash([]);
+            }
+
+            // 4. Curva principale corrente
+            const M_kg = state.M_g_mol / 1000;
+            
+            // Gradiente per l'area sottesa
+            const gradient = ctx.createLinearGradient(0, padTop, 0, padTop + plotH);
+            gradient.addColorStop(0, 'rgba(37, 99, 235, 0.28)');
+            gradient.addColorStop(1, 'rgba(37, 99, 235, 0.02)');
+
+            ctx.beginPath();
+            ctx.moveTo(padLeft, padTop + plotH);
+            for (let px = 0; px <= plotW; px += 2) {
+                const v = (px / plotW) * vMax;
+                const f = maxwellBoltzmann(v, state.T, M_kg);
+                const x = padLeft + px;
+                const y = yToPx(f);
+                ctx.lineTo(x, y);
+            }
+            ctx.lineTo(padLeft + plotW, padTop + plotH);
+            ctx.closePath();
+            ctx.fillStyle = gradient;
+            ctx.fill();
+
+            // Linea della curva
+            ctx.beginPath();
+            ctx.strokeStyle = '#2563eb';
+            ctx.lineWidth = 3;
+            for (let px = 0; px <= plotW; px += 2) {
+                const v = (px / plotW) * vMax;
+                const f = maxwellBoltzmann(v, state.T, M_kg);
+                const x = padLeft + px;
+                const y = yToPx(f);
+                if (px === 0) ctx.moveTo(x, y);
+                else ctx.lineTo(x, y);
+            }
+            ctx.stroke();
+
+            // 5. Marker delle velocità caratteristiche
+            if (state.showMarkers) {
+                const speeds = getCharacteristicSpeeds(state.T, M_kg);
+                const markers = [
+                    { v: speeds.vp, label: 'vp', color: '#10b981' },
+                    { v: speeds.vavg, label: 'vavg', color: '#f59e0b' },
+                    { v: speeds.vrms, label: 'vrms', color: '#f43f5e' }
+                ];
+
+                markers.forEach(m => {
+                    if (m.v <= vMax) {
+                        const x = xToPx(m.v);
+                        const f = maxwellBoltzmann(m.v, state.T, M_kg);
+                        const y = yToPx(f);
+
+                        // Linea verticale tratteggiata
+                        ctx.beginPath();
+                        ctx.strokeStyle = m.color;
+                        ctx.lineWidth = 2;
+                        ctx.setLineDash([4, 4]);
+                        ctx.moveTo(x, padTop + plotH);
+                        ctx.lineTo(x, y);
+                        ctx.stroke();
+                        ctx.setLineDash([]);
+
+                        // Pallino sulla curva
+                        ctx.beginPath();
+                        ctx.fillStyle = m.color;
+                        ctx.arc(x, y, 5, 0, Math.PI * 2);
+                        ctx.fill();
+                        ctx.strokeStyle = '#ffffff';
+                        ctx.lineWidth = 1.5;
+                        ctx.stroke();
+
+                        // Etichetta
+                        ctx.fillStyle = m.color;
+                        ctx.font = 'bold 11px Inter, sans-serif';
+                        ctx.textAlign = 'center';
+                        ctx.textBaseline = 'bottom';
+                        const labelY = Math.max(y - 8, padTop + 14);
+                        ctx.fillText(m.label, x, labelY);
+                    }
+                });
+            }
+
+            ctx.restore(); // Fine clipping
+
+            // 6. Bordi degli assi X e Y
+            ctx.strokeStyle = '#334155';
+            ctx.lineWidth = 1.5;
+            ctx.beginPath();
+            ctx.moveTo(padLeft, padTop);
+            ctx.lineTo(padLeft, padTop + plotH);
+            ctx.lineTo(padLeft + plotW, padTop + plotH);
+            ctx.stroke();
+        }
+
+        // Event Listeners
+        tempSlider.addEventListener('input', (e) => {
+            state.T = parseFloat(e.target.value);
+            update();
+        });
+
+        toggleMarkers.addEventListener('change', (e) => {
+            state.showMarkers = e.target.checked;
+            update();
+        });
+
+        toggleRef.addEventListener('change', (e) => {
+            state.showRef = e.target.checked;
+            update();
+        });
+
+        window.addEventListener('resize', resizeCanvas);
+
+        // Inizializzazione al caricamento
+        window.onload = function() {
+            resizeCanvas();
+            update();
+        };
+    </script>
+</body>
+</html>
